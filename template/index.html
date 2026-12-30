@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>2026 Memory Float V4 — Film-Graded Cycling Memories & Cutout Strobe Engine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #viewport {
+      position: relative;
+      overflow: hidden;
+      background: #040507;
+    }
+
+    #grade-wrap {
+      position: absolute;
+      inset: 0;
+      transform-origin: 50% 50%;
+      will-change: filter, transform, opacity;
+    }
+
+    /* Iconic CRT TV Power-Off Blazing Horizontal Phosphor Line & Center Dot */
+    #crt-beam-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 5px;
+      transform: translateY(-50%) scaleX(1);
+      background: linear-gradient(90deg, rgba(160,235,255,0.2) 0%, #ffffff 18%, #ffffff 82%, rgba(160,235,255,0.2) 100%);
+      box-shadow: 0 0 24px 8px rgba(210, 245, 255, 0.95), 0 0 60px 18px rgba(120, 220, 255, 0.65);
+      opacity: 0;
+      z-index: 36;
+      pointer-events: none;
+    }
+    #crt-beam-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(1);
+      background: radial-gradient(circle, #ffffff 0%, #d4f4ff 42%, rgba(110, 220, 255, 0.0) 74%);
+      box-shadow: 0 0 38px 16px rgba(220, 248, 255, 0.92), 0 0 85px 28px rgba(95, 210, 255, 0.55);
+      opacity: 0;
+      z-index: 37;
+      pointer-events: none;
+    }
+
+    #camera-rig {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+    }
+
+    /* Always-sharp minimalist dark matte studio (Z = 0 Focal Plane!) */
+    #studio-bg-group {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    #hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      user-select: none;
+    }
+
+    /* Live Perspective-Mapped 21:9 Ultrawide DaVinci Resolve Monitor Screen */
+    #screen-host {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1400px;
+      height: 555px;
+      transform-origin: 0 0;
+      overflow: hidden;
+      background: #12151a;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+    }
+
+    #screen-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(128deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 36%, rgba(0,0,0,0.18) 100%);
+      z-index: 20;
+    }
+
+    /* 21:9 Ultrawide DaVinci Resolve Dark UI (Media Pool left of head, Viewer right of head, full-width timeline!) */
+    .nle-root {
+      width: 1400px;
+      height: 555px;
+      display: flex;
+      flex-direction: column;
+      background: #15181e;
+      color: #c8ceda;
+      font-size: 11px;
+      font-family: -apple-system, "SF Pro Text", sans-serif;
+    }
+    .nle-menubar {
+      height: 22px;
+      background: #0f1116;
+      border-bottom: 1px solid #262a34;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 10px;
+      color: #9ba3b4;
+    }
+    .nle-menubar-left { display: flex; gap: 12px; align-items: center; }
+    .nle-dots { display: flex; gap: 5px; margin-right: 4px; }
+    .nle-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .nle-top { height: 296px; display: flex; border-bottom: 2px solid #0b0d11; }
+    .nle-pool {
+      width: 510px;
+      background: #191c23;
+      border-right: 2px solid #0b0d11;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nle-center-spacer {
+      width: 340px;
+      background: #14171d;
+      border-right: 2px solid #0b0d11;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      color: #667085;
+      font-size: 9px;
+    }
+    .nle-panel-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #8892a6;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #2a2f3a;
+    }
+    .nle-pool-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      flex: 1;
+      align-content: start;
+    }
+    .nle-thumb {
+      position: relative;
+      background: #0e1014;
+      border: 1px solid #2e3440;
+      overflow: hidden;
+      height: 76px;
+      display: flex;
+      flex-direction: column;
+    }
+    .nle-thumb.active {
+      border-color: #4dd8eb;
+      box-shadow: 0 0 0 1px rgba(77, 216, 235, 0.7);
+    }
+    .nle-thumb img { width: 100%; height: 60px; object-fit: cover; display: block; }
+    .nle-thumb-label {
+      height: 15px;
+      line-height: 15px;
+      font-size: 8px;
+      color: #9aa2b2;
+      padding: 0 4px;
+      background: #14171d;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nle-thumb-offline {
+      position: absolute;
+      inset: 0 0 15px 0;
+      background: rgba(152, 16, 12, 0.95);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #ffd3cc;
+      font-size: 8px;
+      font-weight: 700;
+    }
+    .nle-viewer-col {
+      flex: 1;
+      background: #16181e;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .nle-viewer-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #9aa3b5;
+    }
+    .nle-timecode {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e5ebf7;
+      letter-spacing: 1px;
+    }
+    .nle-viewer-box {
+      position: relative;
+      flex: 1;
+      margin: 7px 0;
+      background: #06080b;
+      border: 1px solid #2b303b;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #nle-viewer-img { width: 100%; height: 100%; object-fit: cover; }
+    #nle-viewer-offline {
+      position: absolute;
+      inset: 0;
+      background: #8c120d;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #ffd7d0;
+    }
+    #nle-viewer-offline .tri { width: 44px; height: 44px; }
+    #nle-viewer-offline .txt { font-size: 18px; font-weight: 700; letter-spacing: 3px; }
+    #nle-viewer-empty {
+      position: absolute;
+      inset: 0;
+      background: #06080c;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #6b778e;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+      letter-spacing: 2px;
+    }
+    .nle-transport {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      color: #8f98ab;
+      font-size: 11px;
+    }
+    .nle-transport-btns { display: flex; gap: 14px; align-items: center; color: #c5cde0; font-size: 12px; }
+    .nle-timeline-wrap { flex: 1; background: #16191f; display: flex; flex-direction: column; }
+    .nle-tl-toolbar {
+      height: 28px;
+      background: #1c1f27;
+      border-bottom: 1px solid #0e1014;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 10px;
+      color: #8d97ab;
+    }
+    .nle-tl-body { flex: 1; display: flex; position: relative; overflow: hidden; }
+    .nle-track-headers {
+      width: 78px;
+      background: #191c23;
+      border-right: 1px solid #0c0e12;
+      display: flex;
+      flex-direction: column;
+      padding-top: 22px;
+    }
+    .nle-th {
+      height: 30px;
+      border-bottom: 1px solid #252933;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      font-size: 9px;
+      font-weight: 600;
+      color: #9ba5b8;
+    }
+    .nle-th.audio { color: #67c28e; }
+    .nle-tl-tracks-area { flex: 1; position: relative; background: #12151b; overflow: hidden; }
+    .nle-ruler {
+      height: 22px;
+      background: #191c23;
+      border-bottom: 1px solid #2c3240;
+      display: flex;
+      align-items: flex-end;
+      padding-bottom: 2px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 9px;
+      color: #7c869a;
+    }
+    .nle-ruler-tick { flex: 1; border-left: 1px solid #353c4c; padding-left: 4px; }
+    #nle-tracks-canvas { display: block; width: 100%; height: 220px; }
+    #nle-playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #f04438;
+      box-shadow: 0 0 8px rgba(240, 68, 56, 0.85);
+      left: 18px;
+      z-index: 10;
+    }
+    #nle-playhead::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -6px;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 10px solid #f04438;
+    }
+    .nle-vu {
+      width: 44px;
+      background: #15171d;
+      border-left: 1px solid #0c0e12;
+      padding: 26px 8px 10px 8px;
+      display: flex;
+      gap: 4px;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .nle-vu-bar-bg {
+      width: 8px;
+      height: 100%;
+      background: #0c0e12;
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+    .nle-vu-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to top, #1ec973 0%, #52e07a 68%, #f2c94c 88%, #eb5757 100%);
+      height: 45%;
+    }
+    .nle-bottom-bar {
+      height: 24px;
+      background: #111319;
+      border-top: 1px solid #262b36;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      font-size: 9px;
+      color: #778094;
+    }
+    .nle-bottom-bar .active {
+      color: #e6ecf8;
+      border-bottom: 2px solid #e0463a;
+      padding-bottom: 2px;
+    }
+
+    /* 3D Card Stages */
+    .cards-stage { position: absolute; inset: 0; pointer-events: none; }
+    #cards-back { z-index: 8; }
+
+    /* Always-Sharp Wall Typography */
+    #wall-title-wrap {
+      position: absolute;
+      transform: translate(-50%, 0);
+      text-align: center;
+      z-index: 10;
+      pointer-events: none;
+      user-select: none;
+    }
+    .title-kicker {
+      font-family: "DIN Alternate", "Helvetica Neue", "Arial Narrow", sans-serif;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: rgba(238, 243, 248, 0.92);
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.88);
+      margin-bottom: 4px;
+      opacity: 0;
+    }
+    .title-year-stack { position: relative; display: inline-block; }
+    .title-year {
+      font-family: "DIN Condensed", "Impact", "Arial Narrow", "Helvetica Neue", sans-serif;
+      font-weight: 800;
+      line-height: 0.92;
+      letter-spacing: 3px;
+      color: #f0f4f8;
+      text-shadow: 0 5px 26px rgba(0, 0, 0, 0.90), 0 0 22px rgba(145, 220, 245, 0.16);
+    }
+    .title-year-slice { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+
+    /* Always-Sharp Rear-View Person Cutout (Also powers Video 2 White Silhouette Flash!) */
+    #person-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 12;
+      pointer-events: none;
+    }
+    #person-silhouette-flash {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 13;
+      pointer-events: none;
+      opacity: 0;
+      filter: brightness(0) invert(1) contrast(1.6) drop-shadow(0 0 18px rgba(255, 255, 255, 0.55));
+    }
+
+    #cards-front { z-index: 16; }
+
+    /* PURE 90° SHARP BLOCK CARDS WITH ANALOG FILM COLOR GRADE (Cinestill 800T / Fuji Eterna LUT!) */
+    .mem-card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: center center;
+      will-change: transform, opacity, filter;
+      border-radius: 0px;
+      overflow: hidden;
+      background: #080a0d;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.65);
+    }
+    .mem-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      /* Retro-cyber analog film base LUT: tames highlights, softens saturation, lifts matte feel! */
+      filter: brightness(0.78) contrast(1.13) saturate(0.72) sepia(0.11) hue-rotate(-7deg);
+    }
+    /* Film cyan-teal shadow tint + dark edge burn so cards melt organically into dark studio */
+    .mem-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at center, rgba(16, 48, 62, 0.08) 38%, rgba(4, 10, 16, 0.44) 100%),
+        linear-gradient(155deg, rgba(110, 205, 225, 0.09) 0%, transparent 48%, rgba(215, 130, 75, 0.08) 100%);
+      mix-blend-mode: hard-light;
+    }
+    /* Brief crisp shutter flash on card pop-in or live cycling cut */
+    .card-shutter {
+      position: absolute;
+      inset: 0;
+      background: rgba(235, 246, 255, 0.72);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Authentic DaVinci Resolve Sharp 90° Solid Dark-Red Media Offline Overlay */
+    .card-offline {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(165deg, rgba(154, 20, 15, 0.96) 0%, rgba(102, 10, 8, 0.98) 65%, rgba(72, 6, 5, 0.99) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .card-offline svg { width: 32%; max-width: 50px; min-width: 20px; height: auto; }
+    .card-offline .offline-text {
+      font-weight: 600;
+      letter-spacing: 2px;
+      color: rgba(248, 206, 200, 0.92);
+    }
+
+    /* Organic 35mm Film Grain Canvas */
+    #grain-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      pointer-events: none;
+      opacity: 0.085;
+      mix-blend-mode: overlay;
+    }
+
+    /* Red Wash, Glitch Tears, B&W Strobe Flash & Vignette */
+    #red-wash {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 48%, rgba(155, 16, 12, 0.04) 0%, rgba(135, 10, 8, 0.30) 100%);
+      mix-blend-mode: screen;
+      opacity: 0;
+      z-index: 22;
+      pointer-events: none;
+    }
+    #glitch-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 24;
+      pointer-events: none;
+      opacity: 0;
+    }
+    #vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 26;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 48%, transparent 52%, rgba(0, 0, 0, 0.56) 100%),
+        linear-gradient(to bottom, rgba(0,0,0,0.22) 0%, transparent 14%, transparent 86%, rgba(0,0,0,0.38) 100%);
+    }
+    #strobe-flash {
+      position: absolute;
+      inset: 0;
+      background: #e8eef4;
+      opacity: 0;
+      z-index: 32;
+      pointer-events: none;
+    }
+    #fade-black {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      z-index: 40;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="grade-wrap">
+      <div id="camera-rig">
+        <div id="studio-bg-group">
+          <img id="hero-bg" alt="studio" />
+
+          <div id="screen-host">
+            <div class="nle-root">
+              <div class="nle-menubar">
+                <div class="nle-menubar-left">
+                  <div class="nle-dots">
+                    <span class="nle-dot" style="background:#ff5f56"></span>
+                    <span class="nle-dot" style="background:#ffbd2e"></span>
+                    <span class="nle-dot" style="background:#27c93f"></span>
+                  </div>
+                  <strong style="color:#d6dce8">DaVinci Resolve</strong>
+                  <span>File</span><span>Edit</span><span>Trim</span><span>Timeline</span><span>Clip</span><span>Color</span>
+                </div>
+                <div style="font-family:monospace; color:#aeb7c8">2026_MEMORIES.drp</div>
+              </div>
+
+              <div class="nle-top">
+                <div class="nle-pool">
+                  <div class="nle-panel-hdr">
+                    <span>Media Pool · 2026</span>
+                    <span id="pool-count">25 Clips</span>
+                  </div>
+                  <div class="nle-pool-grid" id="nle-pool-grid"></div>
+                </div>
+
+                <div class="nle-center-spacer">
+                  <div class="nle-panel-hdr"><span>Inspector · Color</span><span>24fps</span></div>
+                  <div style="flex:1; background:#101218; border:1px solid #232732; opacity:0.65;"></div>
+                </div>
+
+                <div class="nle-viewer-col">
+                  <div class="nle-viewer-hdr">
+                    <span>Timeline 1 — 2026_Master</span>
+                    <span class="nle-timecode" id="nle-tc">01:00:00:00</span>
+                  </div>
+                  <div class="nle-viewer-box">
+                    <img id="nle-viewer-img" alt="preview" />
+                    <div id="nle-viewer-offline">
+                      <svg class="tri" viewBox="0 0 64 64" fill="none">
+                        <path d="M32 8L58 54H6L32 8Z" fill="#ffd2cb"/>
+                        <rect x="29.5" y="23" width="5" height="16" rx="2" fill="#8b100b"/>
+                        <circle cx="32" cy="45.5" r="3" fill="#8b100b"/>
+                      </svg>
+                      <div class="txt" id="viewer-offline-label">离线媒体</div>
+                    </div>
+                    <div id="nle-viewer-empty">
+                      <div style="color:#7c8ca8; font-size:15px; margin-bottom:4px;">TIMELINE CLEARED</div>
+                      <div style="font-size:11px; opacity:0.65;">01:00:00:00 · READY FOR 2027</div>
+                    </div>
+                  </div>
+                  <div class="nle-transport">
+                    <span style="font-family:monospace; color:#778196">24.00 fps</span>
+                    <div class="nle-transport-btns">
+                      <span>⏮</span><span>◀</span><span style="color:#f04438">▶</span><span>▶</span><span>⏭</span>
+                    </div>
+                    <span style="font-family:monospace; color:#778196">1920×1080</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="nle-timeline-wrap">
+                <div class="nle-tl-toolbar">
+                  <span>✂ Razor · 🧲 Snapping · V1–V5 / A1–A2</span>
+                  <span id="tl-status-text" style="color:#7bc6a4">● PLAYING</span>
+                </div>
+                <div class="nle-tl-body">
+                  <div class="nle-track-headers">
+                    <div class="nle-th"><span>V5</span><span style="color:#9b7bf0">●</span></div>
+                    <div class="nle-th"><span>V4</span><span style="color:#6d9bf2">●</span></div>
+                    <div class="nle-th"><span>V3</span><span style="color:#52b8d8">●</span></div>
+                    <div class="nle-th"><span>V2</span><span style="color:#7d8df5">●</span></div>
+                    <div class="nle-th"><span>V1</span><span style="color:#5882e8">●</span></div>
+                    <div class="nle-th audio"><span>A1</span><span>◉</span></div>
+                    <div class="nle-th audio"><span>A2</span><span>◉</span></div>
+                  </div>
+                  <div class="nle-tl-tracks-area">
+                    <div class="nle-ruler">
+                      <div class="nle-ruler-tick">01:00:00:00</div>
+                      <div class="nle-ruler-tick">01:00:02:00</div>
+                      <div class="nle-ruler-tick">01:00:04:00</div>
+                      <div class="nle-ruler-tick">01:00:06:00</div>
+                      <div class="nle-ruler-tick">01:00:08:00</div>
+                    </div>
+                    <canvas id="nle-tracks-canvas" width="1278" height="210"></canvas>
+                    <div id="nle-playhead"></div>
+                  </div>
+                  <div class="nle-vu">
+                    <div class="nle-vu-bar-bg"><div class="nle-vu-fill" id="vu-l"></div></div>
+                    <div class="nle-vu-bar-bg"><div class="nle-vu-fill" id="vu-r"></div></div>
+                  </div>
+                </div>
+                <div class="nle-bottom-bar">
+                  <span>Media</span><span>Cut</span><span class="active">Edit</span><span>Fusion</span><span>Color</span><span>Fairlight</span><span>Deliver</span>
+                </div>
+              </div>
+            </div>
+            <div id="screen-sheen"></div>
+          </div>
+        </div>
+
+        <!-- Deep & Mid-Back Cards (Behind Person, Z < 0) -->
+        <div class="cards-stage" id="cards-back"></div>
+
+        <!-- Always-Sharp Wall Typography -->
+        <div id="wall-title-wrap">
+          <div class="title-kicker" id="title-kicker">THANK YOU</div>
+          <div class="title-year-stack">
+            <div class="title-year" id="title-year">2026</div>
+            <div class="title-year title-year-slice" id="title-slice-1">2026</div>
+            <div class="title-year title-year-slice" id="title-slice-2">2026</div>
+          </div>
+        </div>
+
+        <!-- Always-Sharp Rear-View Person Cutout + Opening White Matte Silhouette Flash! -->
+        <img id="person-layer" alt="person" />
+        <img id="person-silhouette-flash" alt="cutout-flash" />
+
+        <!-- Mid-Front & Near-Lens Cards (In Front of Person, Z >= 0) -->
+        <div class="cards-stage" id="cards-front"></div>
+      </div>
+
+      <!-- Subtle Organic 35mm Film Grain -->
+      <canvas id="grain-canvas" width="480" height="270"></canvas>
+      <div id="red-wash"></div>
+      <canvas id="glitch-overlay"></canvas>
+      <div id="vignette"></div>
+    </div>
+
+    <div id="crt-beam-line"></div>
+    <div id="crt-beam-dot"></div>
+    <div id="strobe-flash"></div>
+    <div id="fade-black"></div>
+  </div>
+
+  <script>
+    // ---------- Exact 4-Point Homography ----------
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let i = 0; i < n; i++) {
+        let maxR = i;
+        for (let r = i + 1; r < n; r++) {
+          if (Math.abs(M[r][i]) > Math.abs(M[maxR][i])) maxR = r;
+        }
+        [M[i], M[maxR]] = [M[maxR], M[i]];
+        const piv = M[i][i];
+        for (let j = i; j <= n; j++) M[i][j] /= piv;
+        for (let r = 0; r < n; r++) {
+          if (r === i) continue;
+          const f = M[r][i];
+          for (let j = i; j <= n; j++) M[r][j] -= f * M[i][j];
+        }
+      }
+      return M.map(row => row[n]);
+    }
+
+    function computeMatrix3d(srcW, srcH, dst) {
+      const src = [[0, 0], [srcW, 0], [srcW, srcH], [0, srcH]];
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = src[i];
+        const [X, Y] = dst[i];
+        A.push([x, y, 1, 0, 0, 0, -X * x, -X * y]);
+        b.push(X);
+        A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y]);
+        b.push(Y);
+      }
+      const h = solveLinearSystem(A, b);
+      const m = [
+        h[0], h[3], 0, h[6],
+        h[1], h[4], 0, h[7],
+        0,    0,    1, 0,
+        h[2], h[5], 0, 1
+      ];
+      return `matrix3d(${m.map(v => v.toFixed(10)).join(",")})`;
+    }
+
+    function hash(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function smoothstep(e0, e1, x) {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    // =========================================================================
+    // V4 STANDARDIZED TEMPLATE: 14 STAGGERED BLOCK SLOTS CYCLING ACROSS 25 MEMORIES!
+    // - Sharp 90° square (1:1) & vertical (3:4) & compact (4:3) blocks popping in
+    //   ONE-BY-ONE via rhythmic staircase flash-in (t = 0.58s -> 2.15s) — NO radial explosion!
+    // - Each slot cycles live through multiple photos every ~0.68s-0.95s (cards feel ALIVE!)
+    // - Focal plane LOCKED on person + monitor (Z = 0 ALWAYS SHARP):
+    //   * Z in [-150, +115]: tack-sharp film blocks
+    //   * Z > +115: naturally larger & smoothly blurred foreground bokeh blocks
+    //   * Z < -150: softly darkened & gently softened deep blocks
+    // =========================================================================
+
+    const SLOTS_16X9 = [
+      // Staggered pop-in sequence (appearAt = staircase flash-in time; cycleDur = live photo swap cadence!)
+      // === LEFT & UPPER-LEFT FIELD ===
+      { wx: -690, wy: -245, wz: -65,  vz: 24, w: 190, h: 248, appearAt: 0.60, cycleDur: 0.78, dirY: 22,  orient: "portrait" },
+      { wx: -415, wy: -315, wz: -180, vz: 20, w: 185, h: 185, appearAt: 0.76, cycleDur: 0.86, dirY: -20, orient: "square" },
+      { wx: -645, wy: 155,  wz: 215,  vz: 38, w: 210, h: 265, appearAt: 0.92, cycleDur: 0.72, dirY: 26,  orient: "portrait" },
+      { wx: -255, wy: -285, wz: -90,  vz: 18, w: 175, h: 228, appearAt: 1.38, cycleDur: 0.82, dirY: -18, orient: "portrait" },
+      { wx: -610, wy: -40,  wz: -45,  vz: 22, w: 188, h: 188, appearAt: 1.54, cycleDur: 0.75, dirY: 18,  orient: "square" },
+      { wx: -385, wy: 295,  wz: 255,  vz: 42, w: 205, h: 205, appearAt: 1.72, cycleDur: 0.88, dirY: 28,  orient: "square" },
+
+      // === RIGHT & UPPER-RIGHT FIELD ===
+      { wx: 655,  wy: -230, wz: -55,  vz: 24, w: 192, h: 250, appearAt: 0.68, cycleDur: 0.80, dirY: -22, orient: "portrait" },
+      { wx: 395,  wy: -310, wz: -195, vz: 20, w: 215, h: 162, appearAt: 0.84, cycleDur: 0.90, dirY: -18, orient: "landscape" },
+      { wx: 625,  wy: 145,  wz: 225,  vz: 40, w: 208, h: 262, appearAt: 1.04, cycleDur: 0.70, dirY: 26,  orient: "portrait" },
+      { wx: 595,  wy: -45,  wz: -30,  vz: 22, w: 182, h: 182, appearAt: 1.46, cycleDur: 0.76, dirY: 18,  orient: "square" },
+      { wx: 755,  wy: -15,  wz: 185,  vz: 36, w: 198, h: 255, appearAt: 1.62, cycleDur: 0.84, dirY: -24, orient: "portrait" },
+      { wx: 395,  wy: 285,  wz: 245,  vz: 40, w: 210, h: 165, appearAt: 1.82, cycleDur: 0.82, dirY: 26,  orient: "landscape" },
+
+      // === DEEP ACCENTS (100% clear of centered ultrawide monitor, chair & title!) ===
+      { wx: -540, wy: -335, wz: -240, vz: 18, w: 210, h: 155, appearAt: 1.16, cycleDur: 0.92, dirY: -16, orient: "landscape" },
+      { wx: -565, wy: 315,  wz: 65,   vz: 24, w: 185, h: 185, appearAt: 1.92, cycleDur: 0.78, dirY: 20,  orient: "square" },
+    ];
+
+    // =========================================================================
+    // NATIVE 9:16 VERTICAL STAGGERED BLOCKS (1080x1920)
+    // Upper 50% matte black wall + 3 framed prints + Title at y=465;
+    // Lower-middle = always-sharp rear-view person & monitor!
+    // =========================================================================
+    const SLOTS_9X16 = [
+      // === UPPER WALL FIELD ===
+      { wx: -300, wy: -620, wz: -65,  vz: 24, w: 192, h: 246, appearAt: 0.60, cycleDur: 0.76, dirY: -22, orient: "portrait" },
+      { wx: 295,  wy: -595, wz: -55,  vz: 24, w: 195, h: 195, appearAt: 0.70, cycleDur: 0.82, dirY: -20, orient: "square" },
+      { wx: -15,  wy: -735, wz: -210, vz: 20, w: 235, h: 170, appearAt: 0.82, cycleDur: 0.88, dirY: -18, orient: "landscape" },
+      { wx: -335, wy: -265, wz: 215,  vz: 38, w: 200, h: 255, appearAt: 0.94, cycleDur: 0.72, dirY: 24,  orient: "portrait" },
+      { wx: 325,  wy: -235, wz: 225,  vz: 40, w: 198, h: 252, appearAt: 1.08, cycleDur: 0.74, dirY: 24,  orient: "portrait" },
+      { wx: -255, wy: -105, wz: -85,  vz: 20, w: 185, h: 185, appearAt: 1.38, cycleDur: 0.80, dirY: -18, orient: "square" },
+      { wx: 260,  wy: -70,  wz: -75,  vz: 22, w: 188, h: 242, appearAt: 1.48, cycleDur: 0.78, dirY: 20,  orient: "portrait" },
+      { wx: -15,  wy: -45,  wz: -190, vz: 18, w: 215, h: 158, appearAt: 1.58, cycleDur: 0.86, dirY: 16,  orient: "landscape" },
+
+      // === MID & LOWER FOREGROUND DEPTH FIELD (framing person & desk cleanly!) ===
+      { wx: -345, wy: 245,  wz: -35,  vz: 24, w: 185, h: 238, appearAt: 1.66, cycleDur: 0.76, dirY: 22,  orient: "portrait" },
+      { wx: 330,  wy: 275,  wz: 35,   vz: 26, w: 188, h: 188, appearAt: 1.74, cycleDur: 0.82, dirY: 22,  orient: "square" },
+      { wx: -285, wy: 560,  wz: 230,  vz: 40, w: 202, h: 252, appearAt: 1.20, cycleDur: 0.74, dirY: 26,  orient: "portrait" },
+      { wx: 280,  wy: 545,  wz: 240,  vz: 42, w: 205, h: 205, appearAt: 1.82, cycleDur: 0.84, dirY: 26,  orient: "square" },
+      { wx: -10,  wy: 695,  wz: 190,  vz: 36, w: 220, h: 162, appearAt: 1.92, cycleDur: 0.88, dirY: 24,  orient: "landscape" },
+      { wx: 355,  wy: -415, wz: -220, vz: 18, w: 178, h: 228, appearAt: 2.02, cycleDur: 0.90, dirY: -18, orient: "portrait" },
+    ];
+
+    // Pre-generate timeline clips across full 1278px ultrawide timeline
+    const TIMELINE_CLIPS = [];
+    const TRACK_COLORS = [
+      ["#7e57c2", "#9575cd"],
+      ["#5c7cfa", "#748ffc"],
+      ["#22b8cf", "#3bc9db"],
+      ["#4c6ef5", "#6c87f7"],
+      ["#3b5bdb", "#5c7cfa"],
+      ["#2f9e66", "#40c07c"],
+      ["#2b8a5b", "#37b26c"],
+    ];
+    for (let tr = 0; tr < 7; tr++) {
+      let cursor = tr < 5 ? 12 + hash(tr * 13) * 55 : 8;
+      while (cursor < 1235) {
+        const isAudio = tr >= 5;
+        const len = isAudio ? (200 + hash(tr * 100 + cursor) * 280) : (32 + hash(tr * 77 + cursor) * 105);
+        const gap = isAudio ? (5 + hash(cursor * 19) * 16) : (8 + hash(tr * 41 + cursor) * 44);
+        if (tr === 0 && hash(cursor * 3.1) < 0.42) {
+          cursor += len + gap;
+          continue;
+        }
+        TIMELINE_CLIPS.push({
+          track: tr, x: cursor, w: Math.min(len, 1260 - cursor), isAudio,
+          color: TRACK_COLORS[tr][0], hi: TRACK_COLORS[tr][1], seed: cursor * 0.13 + tr * 17.3,
+        });
+        cursor += len + gap;
+      }
+    }
+
+    let CFG = null;
+    let MEMORIES = [];
+    let CARD_ELS = [];
+    let POOL_THUMBS = [];
+
+    function offlineSVG() {
+      return `
+        <svg viewBox="0 0 64 64" fill="none">
+          <path d="M32 8L58 54H6L32 8Z" fill="#f5b8b0"/>
+          <rect x="29.5" y="23" width="5" height="16" rx="2" fill="#7c0e09"/>
+          <circle cx="32" cy="45.5" r="3" fill="#7c0e09"/>
+        </svg>`;
+    }
+
+    function drawTimeline(t, isOffline, isCleared) {
+      const canvas = document.getElementById("nle-tracks-canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      for (let tr = 0; tr < 7; tr++) {
+        const y = tr * 30;
+        ctx.fillStyle = tr % 2 === 0 ? "#13161c" : "#161a21";
+        ctx.fillRect(0, y, W, 30);
+        ctx.fillStyle = "#212530";
+        ctx.fillRect(0, y + 29, W, 1);
+      }
+
+      if (!isCleared) {
+        for (const c of TIMELINE_CLIPS) {
+          const y = c.track * 30 + 3, h = 23;
+          if (isOffline) {
+            const flick = hash(Math.floor(t * 24) + c.seed) > 0.12;
+            ctx.fillStyle = flick ? "#9c1612" : "#5a0906";
+            ctx.fillRect(c.x, y, c.w, h);
+            ctx.fillStyle = "#df5950";
+            ctx.fillRect(c.x, y, c.w, 2);
+          } else {
+            ctx.fillStyle = c.color;
+            ctx.fillRect(c.x, y, c.w, h);
+            ctx.fillStyle = c.hi;
+            ctx.fillRect(c.x, y, c.w, 3);
+            if (c.isAudio) {
+              ctx.fillStyle = "rgba(180, 255, 210, 0.45)";
+              for (let wx = c.x + 2; wx < c.x + c.w - 2; wx += 3) {
+                const amp = 3 + hash(wx * 0.7 + c.seed) * 14;
+                ctx.fillRect(wx, y + h - amp - 2, 1.8, amp);
+              }
+            }
+          }
+        }
+      } else {
+        ctx.fillStyle = "rgba(95, 205, 235, 0.16)";
+        ctx.fillRect(10, 123, 8, 22);
+      }
+
+      const ph = document.getElementById("nle-playhead");
+      const clearTime = CFG.timings.clear_time;
+      const px = !isCleared ? (14 + clamp(t / clearTime, 0, 1) * (W - 60)) : (14 + (t - clearTime) * 6);
+      ph.style.left = `${px.toFixed(1)}px`;
+
+      const tcSec = isCleared ? Math.max(0, t - clearTime) * 0.25 : t * 1.45;
+      const secs = Math.floor(tcSec), frames = Math.floor((tcSec - secs) * 24);
+      const pad = n => String(n).padStart(2, "0");
+      document.getElementById("nle-tc").textContent = `01:00:${pad(secs)}:${pad(frames)}`;
+
+      const statusEl = document.getElementById("tl-status-text");
+      if (isOffline) {
+        statusEl.textContent = "⚠ MEDIA OFFLINE";
+        statusEl.style.color = "#ff5d55";
+      } else if (isCleared) {
+        statusEl.textContent = "● TIMELINE 2027";
+        statusEl.style.color = "#54d6f0";
+      } else {
+        statusEl.textContent = "● PLAYING";
+        statusEl.style.color = "#7bc6a4";
+      }
+
+      const vuBase = isCleared ? 12 : (isOffline ? 84 : 52);
+      document.getElementById("vu-l").style.height = `${clamp(vuBase + Math.sin(t * 17.3) * 18 + Math.cos(t * 29.1) * 12, 8, 96).toFixed(0)}%`;
+      document.getElementById("vu-r").style.height = `${clamp(vuBase + Math.cos(t * 15.7) * 18 + Math.sin(t * 24.4) * 12, 8, 96).toFixed(0)}%`;
+    }
+
+    // Animated organic 35mm analog film grain + boosted gritty TV static during 6s strobe climax!
+    function drawFilmGrain(frameIdx, staticBoost) {
+      const c = document.getElementById("grain-canvas");
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      const img = ctx.createImageData(W, H);
+      const d = img.data;
+      let seed = (frameIdx * 1664525 + 1013904223) >>> 0;
+      const highContrast = staticBoost > 0.15;
+      for (let i = 0; i < d.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        let v = (seed >>> 24) & 255;
+        if (highContrast) {
+          // Crisp high-contrast analog static snow during the 6s strobe burst!
+          v = v > 175 ? 255 : (v < 75 ? 0 : v);
+        }
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      c.style.opacity = (0.085 + staticBoost * 0.48).toFixed(3);
+      c.style.mixBlendMode = staticBoost > 0.22 ? "screen" : "overlay";
+    }
+
+    function drawGlitchOverlay(t, glitchAmt, isClearTear) {
+      const canvas = document.getElementById("glitch-overlay");
+      const ctx = canvas.getContext("2d");
+      const W = CFG.width, H = CFG.height;
+      ctx.clearRect(0, 0, W, H);
+      canvas.style.opacity = glitchAmt > 0.01 ? "1" : "0";
+      if (glitchAmt <= 0.01) return;
+
+      const fSeed = Math.floor(t * 30);
+      ctx.fillStyle = `rgba(0, 0, 0, ${(0.12 * glitchAmt).toFixed(3)})`;
+      for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+
+      const barCount = isClearTear ? 36 : Math.floor(10 + glitchAmt * 18);
+      for (let i = 0; i < barCount; i++) {
+        const s = fSeed * 37 + i * 13;
+        const by = hash(s) * H;
+        const bh = isClearTear ? (2 + hash(s + 1) * 14) : (1.5 + hash(s + 1) * (4.0 * glitchAmt));
+        const bx = isClearTear ? 0 : (hash(s + 2) * (W * 0.85) - 60);
+        const bw = isClearTear ? W : (120 + hash(s + 3) * (W * 0.42));
+        const kind = hash(s + 4);
+        if (kind < 0.56) {
+          ctx.fillStyle = `rgba(210, 32, 24, ${(0.26 + 0.34 * hash(s + 5)) * glitchAmt})`;
+        } else if (kind < 0.82) {
+          ctx.fillStyle = `rgba(245, 232, 228, ${(0.18 + 0.26 * hash(s + 5)) * glitchAmt})`;
+        } else {
+          ctx.fillStyle = `rgba(65, 225, 250, ${(0.16 + 0.22 * hash(s + 5)) * glitchAmt})`;
+        }
+        ctx.fillRect(bx, by, bw, bh);
+      }
+    }
+
+    function initScene(cfg, memories) {
+      CFG = cfg;
+      MEMORIES = memories;
+      const W = cfg.width, H = cfg.height;
+
+      const vp = document.getElementById("viewport");
+      vp.style.width = `${W}px`;
+      vp.style.height = `${H}px`;
+
+      document.getElementById("camera-rig").style.transformOrigin = cfg.dolly_origin || "55% 48%";
+      document.getElementById("glitch-overlay").width = W;
+      document.getElementById("glitch-overlay").height = H;
+      const grainC = document.getElementById("grain-canvas");
+      grainC.style.width = `${W}px`;
+      grainC.style.height = `${H}px`;
+
+      const heroUri = cfg.hero_image_uri || ("../" + cfg.hero_image);
+      const personUri = cfg.person_layer_uri || ("../" + cfg.person_layer);
+      document.getElementById("hero-bg").src = heroUri;
+      document.getElementById("person-layer").src = personUri;
+      document.getElementById("person-silhouette-flash").src = personUri;
+
+      const titleWrap = document.getElementById("wall-title-wrap");
+      titleWrap.style.left = `${cfg.title_pos.x}px`;
+      titleWrap.style.top = `${cfg.title_pos.y}px`;
+      document.getElementById("title-kicker").style.fontSize = `${cfg.title_pos.kicker_size}px`;
+      document.querySelectorAll(".title-year").forEach(el => {
+        el.style.fontSize = `${cfg.title_pos.year_size}px`;
+      });
+
+      // Exact object-fit:cover homography mapping (works pixel-perfectly for ANY hero aspect ratio!)
+      const natW = cfg.hero_natural_size[0];
+      const natH = cfg.hero_natural_size[1];
+      const coverScale = Math.max(W / natW, H / natH);
+      const offX = (W - natW * coverScale) / 2;
+      const offY = (H - natH * coverScale) / 2;
+      const dstQuad = cfg.monitor_quad_natural.map(([x, y]) => [x * coverScale + offX, y * coverScale + offY]);
+      document.getElementById("screen-host").style.transform = computeMatrix3d(1400, 555, dstQuad);
+
+      const poolGrid = document.getElementById("nle-pool-grid");
+      document.getElementById("pool-count").textContent = `${memories.length} Clips`;
+      document.getElementById("viewer-offline-label").textContent = cfg.text.offline_label;
+      POOL_THUMBS = [];
+      for (let i = 0; i < Math.min(12, memories.length); i++) {
+        const m = memories[i];
+        const div = document.createElement("div");
+        div.className = "nle-thumb" + (i === 0 ? " active" : "");
+        div.innerHTML = `
+          <img src="${m.src}" />
+          <div class="nle-thumb-offline">⚠ ${cfg.text.offline_label}</div>
+          <div class="nle-thumb-label">${m.orig_name.slice(0, 14)}.MOV</div>
+        `;
+        poolGrid.appendChild(div);
+        POOL_THUMBS.push(div);
+      }
+
+      // Preload ALL 25 memory images cleanly into browser cache so live cycling is 0-latency!
+      const preloadBox = document.createElement("div");
+      preloadBox.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;";
+      memories.forEach(m => {
+        const im = document.createElement("img");
+        im.src = m.src;
+        preloadBox.appendChild(im);
+      });
+      document.body.appendChild(preloadBox);
+
+      // Instantiate 14 sharp 90° cycling block slots across Back (Z < 0) & Front (Z >= 0)
+      const slots = cfg.layout === "9x16" ? SLOTS_9X16 : SLOTS_16X9;
+      const backStage = document.getElementById("cards-back");
+      const frontStage = document.getElementById("cards-front");
+      CARD_ELS = [];
+
+      slots.forEach((slot, idx) => {
+        // Assign a unique non-colliding rotating playlist of 4-5 memories per card slot!
+        const playlist = [];
+        for (let k = 0; k < 5; k++) {
+          playlist.push(memories[(idx * 3 + k * 7) % memories.length]);
+        }
+
+        const el = document.createElement("div");
+        el.className = "mem-card";
+        el.style.width = `${slot.w}px`;
+        el.style.height = `${slot.h}px`;
+        const fontSize = Math.max(13, Math.round(slot.w * 0.088));
+        el.innerHTML = `
+          <img src="${playlist[0].src}" alt="" />
+          <div class="card-shutter"></div>
+          <div class="card-offline">
+            ${offlineSVG()}
+            <div class="offline-text" style="font-size:${fontSize}px">${cfg.text.offline_label}</div>
+          </div>
+        `;
+        (slot.wz >= 0 ? frontStage : backStage).appendChild(el);
+
+        // Organic non-uniform ending: ONLY ~6 of 14 cards go red "离线媒体" (staggered),
+        // while the remaining 8 gracefully fade/dissolve out or hold cleanly until the 6.50s drop!
+        const exitStyle = [
+          "offline", "fade", "offline", "fade", "hold", "offline", "fade",
+          "offline", "fade", "hold", "offline", "fade", "offline", "hold"
+        ][idx % 14];
+        const glitchDelay = 0.08 + hash(idx * 11.7 + 2.3) * 0.88;
+        CARD_ELS.push({
+          el,
+          imgEl: el.querySelector("img"),
+          shutterEl: el.querySelector(".card-shutter"),
+          offlineEl: el.querySelector(".card-offline"),
+          playlist,
+          lastSrc: playlist[0].src,
+          slot,
+          idx,
+          exitStyle,
+          glitchDelay,
+        });
+      });
+
+      document.getElementById("title-kicker").textContent = cfg.text.kicker_from;
+      document.getElementById("title-year").textContent = cfg.text.year_from;
+      document.getElementById("title-slice-1").textContent = cfg.text.year_from;
+      document.getElementById("title-slice-2").textContent = cfg.text.year_from;
+    }
+
+    // ---------- Deterministic Frame Renderer ----------
+    window.seekTo = function(t) {
+      if (!CFG) return;
+      const W = CFG.width, H = CFG.height;
+      const tm = CFG.timings;
+      const dur = CFG.duration;
+      const mode = CFG.transition_mode || "media_offline";
+      const is916 = CFG.layout === "9x16";
+      const fSeed = Math.floor(t * 30);
+
+      const isOfflinePhase = mode === "media_offline" && t >= tm.glitch_start && t < tm.clear_time;
+      const isCleared = t >= tm.clear_time;
+      const isClearTear = mode === "media_offline" && Math.abs(t - tm.clear_time) < 0.14;
+
+      let glitchAmt = 0;
+      if (isOfflinePhase) {
+        const u = (t - tm.glitch_start) / (tm.clear_time - tm.glitch_start);
+        // Gentle, refined escalation peaking right into the 6.50s orchestral drop (no harsh over-jitter!)
+        glitchAmt = clamp(0.18 + 0.65 * Math.pow(u, 1.5) + 0.10 * Math.abs(Math.sin(t * 20.0)), 0, 0.88);
+      } else if (t >= tm.clear_time && t < tm.clear_time + 0.22) {
+        glitchAmt = (1 - (t - tm.clear_time) / 0.22) * 0.48;
+      }
+
+      // =====================================================================
+      // 1. BEAT-SYNCED OPENING CUTOUT SILHOUETTE & RESTRAINED B&W STROBES
+      //    - Clean dark monochrome opening at t=0.00s (never jarring white on frame 0!)
+      //    - Cutout white silhouette pulses synced to real music accents (0.40s, 0.65s, 0.85s)
+      //    - Subtle, classy B&W strobes synced to real beats (1.20s drop, 2.80s accent, 6.50s climax!)
+      // =====================================================================
+      const cutoutOn =
+        (t >= 0.40 && t < 0.48) ||
+        (t >= 0.64 && t < 0.72) ||
+        (t >= 0.85 && t < 0.91);
+      document.getElementById("person-silhouette-flash").style.opacity = cutoutOn ? "0.90" : "0";
+
+      // Very brief, classy 1-frame negative-invert accent (only on 0.44s opening hit & 1.18s pre-drop!)
+      const isInvertHit =
+        (t >= 0.44 && t < 0.475) ||
+        (t >= 1.17 && t < 1.205);
+
+      // Subtle crisp monochrome flash hits synced to real music beats (1.20s, 2.80s, 6.32s & 6.52s heavy drum!)
+      const isSixSecStrobe =
+        (t >= 6.26 && t < 6.38) ||
+        (t >= 6.46 && t < 6.58);
+
+      const isBwStrobeFlash =
+        (t >= 1.205 && t < 1.245) ||
+        (t >= 2.80 && t < 2.835) ||
+        (t >= 6.28 && t < 6.34) ||
+        (t >= tm.clear_time - 0.03 && t < tm.clear_time + 0.04);
+
+      const colorMix = smoothstep(tm.bw_end - 0.04, tm.bw_end + 0.14, t);
+      const sat = isInvertHit || isBwStrobeFlash ? 0.03 : lerp(0.02, 0.94, colorMix);
+      const con = isInvertHit ? 1.20 : lerp(1.13, 1.06, colorMix);
+      const bri = isInvertHit ? 1.02 : lerp(0.95, 0.98, colorMix);
+      const inv = isInvertHit ? 0.88 : 0.0;
+
+      document.getElementById("grade-wrap").style.filter =
+        `saturate(${sat.toFixed(3)}) contrast(${con.toFixed(3)}) brightness(${bri.toFixed(3)})` +
+        (inv > 0.01 ? ` invert(${inv.toFixed(2)})` : "");
+
+      document.getElementById("strobe-flash").style.opacity = isBwStrobeFlash ? "0.24" : "0";
+
+      // 2. Refined Cinema Camera Push-In (Calm & Smooth — ultra-subtle ±3px micro-tremor only at climax!)
+      const dollyU = smoothstep(tm.clear_time + 0.10, dur - 0.30, t);
+      const camZoom = 1.0 + (t / dur) * 0.022 + dollyU * 0.13;
+      const tremorScale = isClearTear ? 9 : 3.5;
+      const shakeX = glitchAmt > 0.35 ? (hash(fSeed * 19.3) - 0.5) * tremorScale * glitchAmt : 0;
+      const shakeY = glitchAmt > 0.35 ? (hash(fSeed * 23.7) - 0.5) * (tremorScale * 0.55) * glitchAmt : 0;
+      const swayX = Math.sin(t * 0.55) * 1.8;
+      const swayY = Math.cos(t * 0.44) * 1.3;
+      document.getElementById("camera-rig").style.transform =
+        `translate3d(${(swayX + shakeX).toFixed(2)}px, ${(swayY + shakeY).toFixed(2)}px, 0) scale(${camZoom.toFixed(4)})`;
+
+      // 3. Live Animated 21:9 DaVinci Resolve Monitor (Organic partial offline on pool & viewer!)
+      const viewerImg = document.getElementById("nle-viewer-img");
+      const viewerOffline = document.getElementById("nle-viewer-offline");
+      const viewerEmpty = document.getElementById("nle-viewer-empty");
+      const viewerOfflineNow = isOfflinePhase && t >= tm.glitch_start + 0.55;
+      if (viewerOfflineNow) {
+        viewerOffline.style.display = "flex";
+        viewerEmpty.style.display = "none";
+      } else if (isCleared) {
+        viewerOffline.style.display = "none";
+        viewerEmpty.style.display = "flex";
+      } else {
+        viewerOffline.style.display = "none";
+        viewerEmpty.style.display = "none";
+        const clipIdx = Math.floor(t / 0.52) % MEMORIES.length;
+        const targetSrc = MEMORIES[clipIdx].src;
+        if (viewerImg.getAttribute("data-src") !== targetSrc) {
+          viewerImg.setAttribute("data-src", targetSrc);
+          viewerImg.src = targetSrc;
+        }
+        viewerImg.style.transform = `scale(${(1.02 + ((t % 0.52) / 0.52) * 0.05).toFixed(3)})`;
+        POOL_THUMBS.forEach((el, i) => el.classList.toggle("active", i === (clipIdx % POOL_THUMBS.length)));
+      }
+      // Media Pool thumbnails drop offline organically one-by-one (only ~half go red!)
+      POOL_THUMBS.forEach((el, i) => {
+        const off = el.querySelector(".nle-thumb-offline");
+        const poolDelay = (i * 0.09);
+        const shouldOff = isOfflinePhase && (i % 2 === 0 || i === 5) && (t >= tm.glitch_start + poolDelay);
+        off.style.display = shouldOff ? "flex" : "none";
+      });
+      drawTimeline(t, viewerOfflineNow, isCleared);
+
+      // 4. Wall Typography: pops in cleanly at 1.32s color drop -> THANK YOU 2026 -> Glitch -> HELLO 2027
+      const titleWrap = document.getElementById("wall-title-wrap");
+      const kickerEl = document.getElementById("title-kicker");
+      const yearEl = document.getElementById("title-year");
+      const s1 = document.getElementById("title-slice-1");
+      const s2 = document.getElementById("title-slice-2");
+
+      const titleIn = smoothstep(tm.bw_end - 0.04, tm.bw_end + 0.08, t);
+      titleWrap.style.opacity = titleIn.toFixed(3);
+
+      if (!isCleared) {
+        kickerEl.textContent = CFG.text.kicker_from;
+        const showRoll2027 = isOfflinePhase && t > tm.clear_time - 0.32 && hash(fSeed * 13) > 0.55;
+        const yrText = showRoll2027 ? CFG.text.year_to : CFG.text.year_from;
+        yearEl.textContent = yrText;
+        s1.textContent = yrText;
+        s2.textContent = yrText;
+
+        const kickerOp = smoothstep(tm.thank_you_in - 0.15, tm.thank_you_in + 0.30, t);
+        kickerEl.style.opacity = kickerOp.toFixed(3);
+        kickerEl.style.transform = `translateY(${((1 - kickerOp) * 7).toFixed(1)}px)`;
+
+        if (isOfflinePhase) {
+          const dx1 = (hash(fSeed * 31) - 0.5) * 44 * glitchAmt;
+          const dx2 = (hash(fSeed * 43) - 0.5) * 52 * glitchAmt;
+          const cutTop = Math.round(26 + hash(fSeed * 17) * 28);
+          const cutBot = Math.round(58 + hash(fSeed * 29) * 24);
+          yearEl.style.clipPath = `inset(0 0 ${100 - cutTop}% 0)`;
+          s1.style.opacity = "0.95";
+          s1.style.clipPath = `inset(${cutTop}% 0 ${100 - cutBot}% 0)`;
+          s1.style.transform = `translateX(${dx1.toFixed(1)}px)`;
+          s1.style.textShadow = "-4px 0 rgba(255,40,40,0.88), 4px 0 rgba(60,225,255,0.78)";
+          s2.style.opacity = "0.95";
+          s2.style.clipPath = `inset(${cutBot}% 0 0 0)`;
+          s2.style.transform = `translateX(${dx2.toFixed(1)}px)`;
+          s2.style.textShadow = "3px 0 rgba(255,60,40,0.82), -3px 0 rgba(255,255,255,0.72)";
+        } else {
+          yearEl.style.clipPath = "none";
+          s1.style.opacity = "0";
+          s2.style.opacity = "0";
+        }
+      } else {
+        kickerEl.textContent = CFG.text.kicker_to;
+        yearEl.textContent = CFG.text.year_to;
+        s1.textContent = CFG.text.year_to;
+        s2.textContent = CFG.text.year_to;
+
+        const sinceClear = t - tm.clear_time;
+        const settle = smoothstep(0.0, 0.28, sinceClear);
+        kickerEl.style.opacity = settle.toFixed(3);
+        kickerEl.style.transform = `translateY(${((1 - settle) * 6).toFixed(1)}px)`;
+        yearEl.style.clipPath = "none";
+        if (sinceClear < 0.20) {
+          s1.style.opacity = "0.72";
+          s1.style.clipPath = "inset(42% 0 28% 0)";
+          s1.style.transform = `translateX(${((hash(fSeed * 53) - 0.5) * 22 * (1 - sinceClear / 0.20)).toFixed(1)}px)`;
+          s2.style.opacity = "0";
+        } else {
+          s1.style.opacity = "0";
+          s2.style.opacity = "0";
+        }
+      }
+
+      // =====================================================================
+      // 5. STAGGERED BLOCK POP-IN + LIVE CYCLING MEMORIES + NATURAL OPTICAL DOF!
+      //    - Cards flash in one-by-one cleanly as sharp square/vertical blocks
+      //    - Every slot dynamically cycles across 5 distinct photos (25 total!)
+      //    - Strictly obeys natural thin-lens focal zone around Z = 0 (person & monitor!)
+      // =====================================================================
+      const vpX = W * 0.50;
+      const vpY = is916 ? H * 0.44 : H * 0.50;
+      const F = is916 ? 960 : 920;
+
+      const shutterBeats = tm.shutter_beats || [3.65, 3.85, 4.05, 5.05];
+      let beatCountPassed = 0;
+      let onShutterBeat = 0;
+      for (const sb of shutterBeats) {
+        if (t >= sb) beatCountPassed++;
+        const dtS = t - sb;
+        if (dtS >= 0 && dtS < 0.08) onShutterBeat = Math.max(onShutterBeat, 1.0 - dtS / 0.08);
+      }
+
+      CARD_ELS.forEach(item => {
+        const { el, imgEl, shutterEl, offlineEl, playlist, slot, idx, exitStyle, glitchDelay } = item;
+        if (isCleared || t < slot.appearAt) {
+          el.style.opacity = "0";
+          return;
+        }
+
+        const age = t - slot.appearAt;
+
+        // Crisp 4-frame block pop-in (snappy slide into place + brief shutter highlight)
+        const popU = clamp(age / 0.14, 0, 1);
+        const popEase = 1.0 - Math.pow(1.0 - popU, 3.0);
+        const slideOffset = (1.0 - popEase) * slot.dirY;
+        const popScale = lerp(0.93, 1.0, popEase);
+
+        // LIVE DYNAMIC CONTENT CYCLING + REAL CAMERA SHUTTER BEAT FLIPS (3.65s, 3.85s, 4.05s, 5.05s)!
+        const cycleStep = Math.floor(age / slot.cycleDur) + (idx % 2 === 0 ? beatCountPassed : 0);
+        const cycleFrac = (age % slot.cycleDur) / slot.cycleDur;
+        const activeMem = playlist[cycleStep % playlist.length];
+        if (item.lastSrc !== activeMem.src) {
+          item.lastSrc = activeMem.src;
+          imgEl.src = activeMem.src;
+        }
+
+        const popShutter = age < 0.09 ? (1.0 - age / 0.09) * 0.55 : 0;
+        const swapShutter = (cycleStep > 0 && cycleFrac < 0.06) ? (1.0 - cycleFrac / 0.06) * 0.28 : 0;
+        const musicShutter = (idx % 2 === 0) ? onShutterBeat * 0.42 : 0;
+        shutterEl.style.opacity = Math.max(popShutter, swapShutter, musicShutter).toFixed(3);
+
+        // Smooth gentle Z-drift & organic float breathing
+        const zNow = slot.wz + slot.vz * Math.max(0, t - tm.cards_start);
+        if (zNow > F - 140) {
+          el.style.opacity = "0";
+          return;
+        }
+        const nearClipFade = smoothstep(F - 140, F - 230, zNow);
+        const perspScale = (F / Math.max(150, F - zNow)) * popScale;
+
+        const floatX = Math.cos(t * 0.68 + idx * 1.3) * 4.5;
+        const floatY = Math.sin(t * 0.84 + idx * 1.7) * 5.8;
+
+        // =====================================================================
+        // ORGANIC, NON-UNIFORM ENDING (5.25s -> 6.50s): NOT ALL CARDS CRASH AT ONCE!
+        // - "offline" (6 cards): progressively glitch into dark-red "⚠ 离线媒体" one-by-one
+        // - "fade"    (5 cards): gently flicker & dissolve away into dark film mist
+        // - "hold"    (3 cards): remain warm nostalgic memories right until the 6.50s drop!
+        // =====================================================================
+        let gx = 0, gy = 0;
+        let cardOfflineOp = 0;
+        let cardOpacity = 1;
+
+        if (mode === "media_offline" && t >= tm.glitch_start) {
+          const localG = t - (tm.glitch_start + glitchDelay);
+          if (exitStyle === "offline") {
+            if (localG >= 0) {
+              if (localG < 0.14) {
+                cardOfflineOp = hash(fSeed * 17 + idx * 9) > 0.35 ? 1 : 0;
+              } else {
+                cardOfflineOp = hash(fSeed * 13 + idx * 23) > 0.05 ? 1 : 0;
+              }
+              const gAmp = (zNow > 160 ? 9 : 4.5) * glitchAmt;
+              gx = (hash(fSeed * 29 + idx * 5) - 0.5) * gAmp;
+              gy = (hash(fSeed * 31 + idx * 7) - 0.5) * gAmp * 0.35;
+            }
+          } else if (exitStyle === "fade") {
+            if (localG >= 0) {
+              // Soft film dissolve out ahead of the 6.50s clear!
+              cardOpacity = 1.0 - smoothstep(0.0, 0.42, localG);
+            }
+          } else {
+            // "hold": stays clean & nostalgic right up to the 6.50s beat drop!
+            cardOpacity = 1.0;
+          }
+          // Final crisp clear right on the 6.50s orchestral climax drop
+          if (t > tm.clear_time - 0.08) {
+            cardOpacity *= clamp((tm.clear_time - t) / 0.08, 0, 1);
+          }
+        } else if (mode !== "media_offline") {
+          cardOpacity = 1 - smoothstep(tm.glitch_start + glitchDelay, tm.clear_time, t);
+        }
+
+        const screenX = vpX + slot.wx * perspScale + floatX + gx;
+        const screenY = vpY + slot.wy * perspScale + floatY + slideOffset + gy;
+
+        // Natural thin-lens optical Depth-of-Field locked around Z = 0 (person & monitor!)
+        let blurPx = 0;
+        if (zNow > 120) {
+          blurPx = clamp(((zNow - 120) / 330) * 12.5, 0, 13.5);
+        } else if (zNow < -150) {
+          blurPx = clamp(((-150 - zNow) / 520) * 4.2, 0, 4.8);
+        }
+
+        const depthBri = zNow < -160 ? lerp(0.76, 0.94, clamp((zNow + 600) / 440, 0, 1)) : 0.96;
+        const depthAlpha = zNow < -200 ? 0.84 : 0.95;
+
+        el.style.zIndex = String(Math.round(zNow + 2000));
+        el.style.opacity = (cardOpacity * popEase * depthAlpha * nearClipFade).toFixed(3);
+        el.style.transform =
+          `translate3d(${(screenX - slot.w / 2).toFixed(1)}px, ${(screenY - slot.h / 2).toFixed(1)}px, 0) ` +
+          `scale(${perspScale.toFixed(4)})`;
+
+        el.style.filter = blurPx > 0.15
+          ? `blur(${blurPx.toFixed(1)}px) brightness(${depthBri.toFixed(3)})`
+          : `brightness(${depthBri.toFixed(3)})`;
+        offlineEl.style.opacity = cardOfflineOp.toFixed(3);
+      });
+
+      // 6. Organic Film Grain (+ heavy gritty static noise burst around 6s strobe!)
+      const crtStart = tm.crt_start || 6.46;
+      const crtLine = tm.crt_line || 6.56;
+      const crtDot = tm.crt_dot || 6.64;
+      const crtEnd = tm.crt_end || 6.74;
+
+      const noiseWave = smoothstep(5.78, 6.26, t) * (1.0 - smoothstep(crtLine, crtDot, t));
+      const staticBoost = clamp(noiseWave * 0.72 + (isSixSecStrobe ? 0.58 : 0) + (isBwStrobeFlash && t > 5.5 ? 0.38 : 0), 0, 1);
+      drawFilmGrain(fSeed, staticBoost);
+      document.getElementById("red-wash").style.opacity = isOfflinePhase ? (0.36 * glitchAmt).toFixed(3) : "0";
+      drawGlitchOverlay(t, glitchAmt, isClearTear || isSixSecStrobe);
+
+      // =====================================================================
+      // 7. ICONIC CRT TV POWER-OFF COLLAPSE (6.46s -> 6.74s -> Pure Black!)
+      //    Stage 1 (crtStart -> crtLine): Vertical crush scaleY 1 -> 0.012 + blinding phosphor flash
+      //    Stage 2 (crtLine  -> crtDot ): Horizontal line collapses scaleX 1 -> 0.015 into center dot
+      //    Stage 3 (crtDot   -> crtEnd ): Glowing phosphor center dot shrinks & extinguishes to #000!
+      // =====================================================================
+      const gradeWrap = document.getElementById("grade-wrap");
+      const beamLine = document.getElementById("crt-beam-line");
+      const beamDot = document.getElementById("crt-beam-dot");
+      const fadeBlack = document.getElementById("fade-black");
+
+      if (t >= crtStart) {
+        if (t < crtLine) {
+          // Stage 1: Rapid vertical collapse into razor-thin bright horizontal scanline!
+          const u1 = clamp((t - crtStart) / (crtLine - crtStart), 0, 1);
+          const e1 = Math.pow(u1, 2.1); // accelerating snap crush
+          const scY = lerp(1.0, 0.008, e1);
+          const scX = lerp(1.0, 1.06, e1);
+          const flashBri = lerp(1.0, 2.8, Math.pow(u1, 1.4));
+          gradeWrap.style.opacity = "1";
+          gradeWrap.style.transform = `scale(${scX.toFixed(4)}, ${scY.toFixed(4)})`;
+          gradeWrap.style.filter = `saturate(${lerp(0.6, 0.05, e1).toFixed(2)}) contrast(1.45) brightness(${flashBri.toFixed(2)})`;
+          beamLine.style.opacity = Math.pow(u1, 2.4).toFixed(3);
+          beamLine.style.transform = `translateY(-50%) scaleX(${lerp(1.04, 1.0, u1).toFixed(3)}) scaleY(${lerp(2.6, 1.0, u1).toFixed(3)})`;
+          beamDot.style.opacity = "0";
+        } else if (t < crtDot) {
+          // Stage 2: Blazing horizontal line collapses rapidly inward to a glowing center dot!
+          const u2 = clamp((t - crtLine) / (crtDot - crtLine), 0, 1);
+          const e2 = 1.0 - Math.pow(1.0 - u2, 2.6);
+          gradeWrap.style.opacity = "0";
+          gradeWrap.style.transform = "scale(0.01, 0.005)";
+          beamLine.style.opacity = (1.0 - Math.pow(u2, 2.0) * 0.65).toFixed(3);
+          beamLine.style.transform = `translateY(-50%) scaleX(${lerp(1.0, 0.015, e2).toFixed(4)}) scaleY(${lerp(1.1, 0.6, e2).toFixed(3)})`;
+          beamDot.style.opacity = smoothstep(0.15, 0.85, u2).toFixed(3);
+          beamDot.style.transform = `translate(-50%, -50%) scale(${lerp(0.7, 1.55, e2).toFixed(3)})`;
+        } else if (t < crtEnd) {
+          // Stage 3: Center phosphor afterglow dot shrinks cleanly into total darkness!
+          const u3 = clamp((t - crtDot) / (crtEnd - crtDot), 0, 1);
+          const e3 = Math.pow(u3, 1.6);
+          gradeWrap.style.opacity = "0";
+          beamLine.style.opacity = "0";
+          beamDot.style.opacity = (1.0 - e3).toFixed(3);
+          beamDot.style.transform = `translate(-50%, -50%) scale(${lerp(1.55, 0.05, e3).toFixed(3)})`;
+        } else {
+          // Pure dead black screen after TV switches off
+          gradeWrap.style.opacity = "0";
+          beamLine.style.opacity = "0";
+          beamDot.style.opacity = "0";
+        }
+        fadeBlack.style.opacity = "0";
+      } else {
+        gradeWrap.style.opacity = "1";
+        gradeWrap.style.transform = "none";
+        beamLine.style.opacity = "0";
+        beamDot.style.opacity = "0";
+        const fadeIn = 1 - smoothstep(0.0, 0.18, t);
+        fadeBlack.style.opacity = fadeIn.toFixed(3);
+      }
+    };
+
+    // ---------- Bootstrap ----------
+    window.__READY = false;
+    (async function boot() {
+      let cfg, memories;
+      if (window.__BOOT_DATA) {
+        cfg = window.__BOOT_DATA.cfg;
+        memories = window.__BOOT_DATA.memories;
+      } else {
+        const [cfgRes, memRes] = await Promise.all([
+          fetch("../config.json"),
+          fetch("../assets/manifest.json"),
+        ]);
+        cfg = await cfgRes.json();
+        memories = await memRes.json();
+      }
+      const params = new URLSearchParams(location.search);
+      if (params.get("mode")) cfg.transition_mode = params.get("mode");
+      initScene(cfg, memories);
+
+      const imgs = Array.from(document.querySelectorAll("img"));
+      await Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(res => {
+        im.onload = res;
+        im.onerror = res;
+      })));
+
+      window.seekTo(parseFloat(params.get("t") || "2.2"));
+      window.__READY = true;
+    })();
+  </script>
+</body>
+</html>

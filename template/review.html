@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>年度记忆漂浮 · 毫秒级审片台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0f14; color: #e6ebf4;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; padding: 20px; gap: 14px;
+    }
+    h1 { font-size: 16px; font-weight: 600; color: #c7d2e5; }
+    .stage {
+      background: #000; border: 1px solid #252b38; border-radius: 8px;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      max-height: 64vh;
+    }
+    video { max-height: 64vh; max-width: 90vw; display: block; }
+    .panel {
+      width: min(740px, 94vw); background: #141822; border: 1px solid #252c3c;
+      border-radius: 10px; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .tc-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .tc-big { font-family: "SF Mono", Menlo, monospace; font-size: 28px; font-weight: 700; color: #4cc9f0; }
+    .tc-sub { font-family: "SF Mono", Menlo, monospace; font-size: 13px; color: #8c99b0; }
+    input[type="range"] { width: 100%; accent-color: #4cc9f0; cursor: pointer; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button.btn {
+      background: #202736; color: #e4eaf5; border: 1px solid #323c52;
+      padding: 7px 12px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    button.btn:hover { background: #2a3449; border-color: #4cc9f0; }
+    button.btn.primary { background: #1f4f66; border-color: #4cc9f0; }
+  </style>
+</head>
+<body>
+  <h1>年度记忆漂浮 · 毫秒级审片台（空格 播放/暂停，← / → 逐帧微调）</h1>
+  <div class="stage"><video id="vid" src="__VIDEO_SRC__" playsinline></video></div>
+  <div class="panel">
+    <div class="tc-row">
+      <div><span class="tc-big" id="tc-ms">0.000 s</span><span class="tc-sub" id="tc-frame" style="margin-left:10px;">Frame 0</span></div>
+      <div class="tc-sub" id="tc-dur">总长: --</div>
+    </div>
+    <input id="scrubber" type="range" min="0" max="6.95" step="0.001" value="0" />
+    <div class="controls">
+      <button class="btn primary" onclick="togglePlay()">播放 / 暂停 (Space)</button>
+      <button class="btn" onclick="step(-1/30)">-1 帧</button>
+      <button class="btn" onclick="step(1/30)">+1 帧</button>
+      <button class="btn" onclick="step(-0.01)">-10ms</button>
+      <button class="btn" onclick="step(0.01)">+10ms</button>
+      <button class="btn" onclick="jumpTo(5.8)">跳到 5.800s 精看 CRT 关机</button>
+      <button class="btn" onclick="copyTime()">复制当前毫秒点</button>
+    </div>
+    <div class="tc-sub" id="copy-status">当前渲染文件：__VIDEO_SRC__</div>
+  </div>
+  <script>
+    const vid = document.getElementById("vid"), scrub = document.getElementById("scrubber");
+    const tcMs = document.getElementById("tc-ms"), tcFrame = document.getElementById("tc-frame"), tcDur = document.getElementById("tc-dur");
+    function updateUI() {
+      const t = vid.currentTime || 0;
+      tcMs.textContent = t.toFixed(3) + " s";
+      tcFrame.textContent = `Frame ${Math.round(t * 30)}`;
+      if (!isNaN(vid.duration)) { scrub.max = vid.duration.toFixed(3); tcDur.textContent = `总长: ${vid.duration.toFixed(3)} s`; }
+      scrub.value = t;
+    }
+    (function loop() { updateUI(); requestAnimationFrame(loop); })();
+    scrub.addEventListener("input", () => { vid.pause(); vid.currentTime = parseFloat(scrub.value); updateUI(); });
+    function togglePlay() { vid.paused ? vid.play() : vid.pause(); }
+    function step(dt) { vid.pause(); vid.currentTime = Math.max(0, Math.min(vid.duration || 20, vid.currentTime + dt)); updateUI(); }
+    function jumpTo(t) { vid.currentTime = t; vid.play(); }
+    function copyTime() {
+      const txt = `${vid.currentTime.toFixed(3)}s (Frame ${Math.round(vid.currentTime * 30)})`;
+      navigator.clipboard?.writeText(txt);
+      document.getElementById("copy-status").textContent = `已复制：${txt}`;
+    }
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+      if (e.code === "ArrowLeft") { e.preventDefault(); step(-1/30); }
+      if (e.code === "ArrowRight") { e.preventDefault(); step(1/30); }
+    });
+  </script>
+</body>
+</html>
